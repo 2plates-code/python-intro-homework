@@ -10,7 +10,7 @@ skipped = []      # (line number, reason) for rows that failed
 
 # 1. Open the file defensively
 try:
-    csv_file = open(FILE_PATH, newline="")
+    csv_file = open(FILE_PATH, newline="", encoding="utf-8")
 except FileNotFoundError:
     print(f"Error: could not find '{FILE_PATH}'. Check the path and try again.")
     sys.exit(1)
@@ -56,7 +56,7 @@ with csv_file:
 
 # 5. Summary
 print("=== Summary ===")
-print(f"Rows attempted:     {total_rows}")
+print(f"Rows read:     {total_rows}")
 print(f"Valid rows:    {len(clean_rows)}")
 print(f"Skipped rows:  {len(skipped)}")
 
@@ -66,6 +66,11 @@ if skipped:
         print(f"  line {line_number}: {reason}")
 
 if clean_rows:
+    # NEW: print each clean row
+    print("\nClean data:")
+    for row in clean_rows:
+        print(f"{row['name']} | {row['category']} | ${row['amount']:.2f}")
+
     totals = defaultdict(float)
     for row in clean_rows:
         totals[row["category"]] += row["amount"]
@@ -76,4 +81,3 @@ if clean_rows:
         print(f"  {category}: {total:.2f}")
 else:
     print("\nNo valid rows found.")
-
