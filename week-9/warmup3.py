@@ -9,7 +9,7 @@ if not API_KEY:
     sys.exit(1)
 
 url = "https://api.restcountries.com/countries/v5/region/Europe?response_fields=names.common,population"
-headers = {"Authorization": API_KEY}  #
+headers = {"Authorization": f"Bearer {API_KEY}"}  #
 
 response = requests.get(url, headers=headers)
 
