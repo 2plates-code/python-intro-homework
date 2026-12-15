@@ -116,3 +116,100 @@ def fetch_page(params):
     return data.get("objects") or [], data.get("meta") or {}
 
 
+# ---------- Parsing ----------
+
+def parse_country(raw):
+    """Extract the relevant fields from one raw country dictionary."""
+    names = raw.get("names") or {}
+    capitals = raw.get("capitals") or []
+    capital_names = [
+        c.get("name") for c in capitals if isinstance(c, dict) and c.get("name")
+    ]
+    area = raw.get("area") or {}
+    flag = raw.get("flag") or {}
+    codes = raw.get("codes") or {}
+
+    return {
+        "name": names.get("common") or "Unknown",
+        "official_name": names.get("official") or "N/A",
+        "capital": ", ".join(capital_names) or "N/A",
+        "region": raw.get("region") or "N/A",
+        "subregion": raw.get("subregion") or "N/A",
+        "population": raw.get("population") or 0,
+        "area_km2": area.get("kilometers") or 0,
+        "flag": flag.get("emoji") or "",
+        "alpha3": codes.get("alpha_3") or "",
+    }
+
+
+def parse_countries(raw_list):
+    """Turn a raw list of objects into a list of cleaned dictionaries."""
+    if not isinstance(raw_list, list):
+        return []
+    return [parse_country(item) for item in raw_list if isinstance(item, dict)]
+
+
+def fetch_all_countries(fields=None, page_size=MAX_PAGE_SIZE):
+    """
+    Fetch every country (a few paged requests) and return parsed dictionaries.
+
+    fields    -- list of dot-paths to request; defaults to DEFAULT_FIELDS
+    page_size -- records per request, clamped to 1..MAX_PAGE_SIZE
+    """
+    fields = fields or DEFAULT_FIELDS
+    page_size = max(1, min(int(page_size), MAX_PAGE_SIZE))
+
+    countries = []
+    offset = 0
+    for _ in range(MAX_PAGES):
+        params = {
+            "response_fields": ",".join(fields),
+            "limit": page_size,
+            "offset": offset,
+        }
+        objects, meta = fetch_page(params)
+        countries.extend(parse_countries(objects))
+        if not objects or not meta.get("more"):
+            break
+        offset += page_size
+    return countries
+
+
+# ---------- Local helpers (no network) ----------
+
+def find_countries(countries, query):
+    """Return countries whose common name contains query, or whose code matches."""
+    q = str(query).strip().lower()
+    if not q:
+        return []
+    return [
+        c for c in countries
+        if q in c["name"].lower() or q == c["alpha3"].lower()
+    ]
+
+
+def get_regions(countries):
+    """Return a sorted list of the distinct regions present in the data."""
+    return sorted({c["region"] for c in countries if c["region"] != "N/A"})
+
+
+def filter_by_region(countries, region):
+    """Return countries whose region or subregion equals the given text."""
+    r = str(region).strip().lower()
+    if not r:
+        return []
+    return [
+        c for c in countries
+        if c["region"].lower() == r or c["subregion"].lower() == r
+    ]
+
+
+def top_countries(countries, key, n=10):
+    """Return the n countries with the largest value for key (e.g. 'population')."""
+    return sorted(countries, key=lambda c: c.get(key) or 0, reverse=True)[:n]
+
+
+def population_density(country):
+    """People per square kilometre (0 if the area is unknown)."""
+    area = country.get("area_km2") or 0
+    return country.get("population", 0) / area if area else 0
