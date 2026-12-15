@@ -10,7 +10,7 @@ This API requires a free API key. The free plan allows 1,000 requests per month.
 You can get an API key for free after making an account on rest countries. It is stored in the environment variable named `COUNTRIES_API_KEY`.
 
 I use a MacOS which can install the key using the following:
-export COUNTRIES_API_KEY="rc_live_dbe2077814e2491aa59067e6a0de286b"
+export COUNTRIES_API_KEY="your-key-here"
 
 The program reads the key with `os.environ.get("COUNTRIES_API_KEY")`. 
 
