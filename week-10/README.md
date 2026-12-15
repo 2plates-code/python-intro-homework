@@ -15,8 +15,16 @@ export COUNTRIES_API_KEY="your-key-here"
 The program reads the key with `os.environ.get("COUNTRIES_API_KEY")`. 
 
 To install: 
-
 pip install -r requirements.txt
+
+To run the program:
+python main.py
 
 
 The program loads the country data, then shows a menu. Type a number and press Enter. Leave a prompt blank to go back to the menu.
+
+CLI Interactions
+1. Look up a country. 
+2. Browse a region. 
+3. Top countries by population or area. 
+4. Compare two countries. 
