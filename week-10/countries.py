@@ -17,6 +17,7 @@ TIMEOUT = 10        # seconds
 MAX_PAGE_SIZE = 100  # free-plan ceiling for `limit`
 MAX_PAGES = 10       # safety cap so a pagination bug can never loop forever
 
+
 DEFAULT_FIELDS = [
     "names.common",
     "names.official",
@@ -213,3 +214,4 @@ def population_density(country):
     """People per square kilometre (0 if the area is unknown)."""
     area = country.get("area_km2") or 0
     return country.get("population", 0) / area if area else 0
+
