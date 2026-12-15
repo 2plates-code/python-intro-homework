@@ -14,5 +14,9 @@ export COUNTRIES_API_KEY="rc_live_dbe2077814e2491aa59067e6a0de286b"
 
 The program reads the key with `os.environ.get("COUNTRIES_API_KEY")`. 
 
+To install: 
+
+pip install -r requirements.txt
+
 
 The program loads the country data, then shows a menu. Type a number and press Enter. Leave a prompt blank to go back to the menu.
