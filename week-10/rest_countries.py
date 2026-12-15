@@ -1,0 +1,118 @@
+# week_10_final_project.py
+
+"""countries.py - fetch and parse data from the REST Countries v5 API.
+
+This module never prints. It fetches, parses, and analyzes data, and raises
+APIError with a friendly message when something goes wrong, so the caller
+(main.py) decides what to show the user.
+"""
+
+import os
+
+import requests
+
+BASE_URL = "https://api.restcountries.com/countries/v5"
+API_KEY_ENV_VAR = "COUNTRIES_API_KEY"
+TIMEOUT = 10        # seconds
+MAX_PAGE_SIZE = 100  # free-plan ceiling for `limit`
+MAX_PAGES = 10       # safety cap so a pagination bug can never loop forever
+
+DEFAULT_FIELDS = [
+    "names.common",
+    "names.official",
+    "capitals",
+    "region",
+    "subregion",
+    "population",
+    "area.kilometers",
+    "flag.emoji",
+    "codes.alpha_3",
+]
+
+STATUS_MESSAGES = {
+    400: "The request was malformed.",
+    401: f"The API key is missing or invalid. Check {API_KEY_ENV_VAR}.",
+    403: "Access denied. The account may be over its monthly request limit.",
+    404: "Nothing was found at that address.",
+    429: "Too many requests. Wait a few seconds and try again.",
+}
+
+
+class APIError(Exception):
+    """Raised when the API request fails for any reason."""
+
+
+# ---------- Fetching ----------
+
+def get_api_key():
+    """Read the API key from the environment; raise APIError if it is missing."""
+    key = os.environ.get(API_KEY_ENV_VAR, "").strip()
+    if not key:
+        raise APIError(
+            f"No API key found. Set the {API_KEY_ENV_VAR} environment variable "
+            "(see the README for how)."
+        )
+    return key
+
+
+def build_headers():
+    """Build request headers, including the bearer token."""
+    return {
+        "Accept": "application/json",
+        "Authorization": f"Bearer {get_api_key()}",
+    }
+
+
+def error_detail(response):
+    """Pull the server's own error message out of a failed response, if any."""
+    try:
+        errors = response.json().get("errors") or []
+        return errors[0].get("message", "") if errors else ""
+    except (ValueError, AttributeError, IndexError):
+        return ""
+
+
+def fetch_json(endpoint="", params=None):
+    """
+    GET an endpoint under BASE_URL and return the decoded JSON (a dict).
+
+    Raises APIError with a user-friendly message on any failure.
+    """
+    url = f"{BASE_URL}/{endpoint}" if endpoint else BASE_URL
+    headers = build_headers()  # raises APIError if there is no key
+    try:
+        response = requests.get(url, headers=headers, params=params, timeout=TIMEOUT)
+        response.raise_for_status()
+        body = response.json()
+    except requests.exceptions.HTTPError as e:
+        status = e.response.status_code
+        message = STATUS_MESSAGES.get(status, f"The server returned an error (HTTP {status}).")
+        detail = error_detail(e.response)
+        if detail:
+            message += f" Server said: {detail}"
+        raise APIError(message) from e
+    except requests.exceptions.ConnectionError as e:
+        raise APIError("Could not connect. Check your internet connection.") from e
+    except requests.exceptions.Timeout as e:
+        raise APIError("The request timed out. Try again later.") from e
+    except ValueError as e:  # includes requests' JSON decode error
+        raise APIError("The server sent back invalid data.") from e
+    except requests.exceptions.RequestException as e:
+        raise APIError(f"Request failed: {e}") from e
+
+    if not isinstance(body, dict):
+        raise APIError("The server sent back an unexpected response.")
+    if body.get("errors"):
+        first = body["errors"][0]
+        message = first.get("message", "unknown error") if isinstance(first, dict) else str(first)
+        raise APIError(f"The API reported an error: {message}")
+    return body
+
+
+def fetch_page(params):
+    """Fetch one page of countries. Returns (raw_objects, meta)."""
+    body = fetch_json("", params=params)
+    data = body.get("data") or {}
+    return data.get("objects") or [], data.get("meta") or {}
+
+
