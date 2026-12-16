@@ -1,9 +1,6 @@
-# main.py
-
-"""main.py - Countries CLI: look up, filter, rank, and compare countries."""
+"""main.py - Countries CLI: look up, filter, rank, compare, and chart countries."""
 
 import sys
-
 
 from countries import (
     APIError,
@@ -12,8 +9,17 @@ from countries import (
     find_countries,
     get_regions,
     population_density,
+    process_data,
     top_countries,
 )
+
+try:
+    from visuals import chart_path, plot_top_population
+    CHARTS_AVAILABLE = True
+    CHARTS_IMPORT_ERROR = ""
+except ImportError as import_error:  # matplotlib or visuals.py is unavailable
+    CHARTS_AVAILABLE = False
+    CHARTS_IMPORT_ERROR = str(import_error)
 
 METRICS = {
     "population": ("population", "Population"),
@@ -99,24 +105,36 @@ def parse_positive_int(text, maximum):
     return value if 1 <= value <= maximum else None
 
 
+def resolve_country(countries, text):
+    """
+    Match text to exactly one country.
+
+    Returns (country, "") on success, or (None, problem_message) when the
+    text matches nothing or is ambiguous.
+    """
+    matches = find_countries(countries, text)
+    if not matches:
+        return None, f"No country matches '{text}'. Check the spelling."
+    exact = [c for c in matches if c["name"].lower() == text.lower()]
+    if exact:
+        return exact[0], ""
+    if len(matches) == 1:
+        return matches[0], ""
+    shown = ", ".join(c["name"] for c in matches[:8])
+    more = f" (+{len(matches) - 8} more)" if len(matches) > 8 else ""
+    return None, f"'{text}' matches several countries: {shown}{more}. Please be more specific."
+
+
 def pick_country(countries, prompt):
     """Ask until the user names exactly one country; None if they leave it blank."""
     while True:
         text = ask(prompt)
         if not text:
             return None
-        matches = find_countries(countries, text)
-        if not matches:
-            print(f"  No country matches '{text}'. Check the spelling.")
-            continue
-        exact = [c for c in matches if c["name"].lower() == text.lower()]
-        if exact:
-            return exact[0]
-        if len(matches) == 1:
-            return matches[0]
-        shown = ", ".join(c["name"] for c in matches[:8])
-        more = f" (+{len(matches) - 8} more)" if len(matches) > 8 else ""
-        print(f"  Several matches: {shown}{more}. Please be more specific.")
+        country, problem = resolve_country(countries, text)
+        if country:
+            return country
+        print(f"  {problem}")
 
 
 # ---------- Menu actions ----------
@@ -178,13 +196,39 @@ def compare_mode(countries):
     print("\n" + format_comparison(first, second))
 
 
+def chart_mode(countries):
+    """Save a bar chart of the N most populous countries, colored by region."""
+    if not CHARTS_AVAILABLE:
+        print(f"  Charts are unavailable: {CHARTS_IMPORT_ERROR}")
+        print("  If matplotlib is missing, run: python -m pip install -r requirements.txt")
+        print("  If visuals.py is missing, put it in the same folder as main.py.")
+        return
+
+    n_text = ask("How many countries to chart? (2-20, default 10): ")
+    n = 10 if not n_text else parse_positive_int(n_text, maximum=20)
+    if n is None or n < 2:
+        print("  Please enter a whole number from 2 to 20.")
+        return
+
+    records = process_data(countries, top_n=n)
+    try:
+        path = plot_top_population(
+            records, chart_path(f"top_{n}_countries_population.png")
+        )
+    except (OSError, ValueError) as e:
+        print(f"  Could not create the chart: {e}")
+        return
+    print(f"\nChart saved to {path}")
+
+
 MENU = """
 === Countries Explorer ===
 1. Look up a country
 2. Browse a region
 3. Top countries by population or area
 4. Compare two countries
-5. Quit
+5. Chart: most populous countries
+6. Quit
 """
 
 ACTIONS = {
@@ -192,6 +236,7 @@ ACTIONS = {
     "2": region_mode,
     "3": top_mode,
     "4": compare_mode,
+    "5": chart_mode,
 }
 
 
@@ -219,12 +264,12 @@ def main():
     while True:
         print(MENU)
         try:
-            choice = ask("Choose an option (1-5): ")
-            if choice == "5":
+            choice = ask("Choose an option (1-6): ")
+            if choice == "6":
                 break
             action = ACTIONS.get(choice)
             if action is None:
-                print("  Please enter a number from 1 to 5.")
+                print("  Please enter a number from 1 to 6.")
                 continue
             print()
             action(countries)

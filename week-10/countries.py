@@ -1,5 +1,3 @@
-# week_10_final_project.py
-
 """countries.py - fetch and parse data from the REST Countries v5 API.
 
 This module never prints. It fetches, parses, and analyzes data, and raises
@@ -16,7 +14,6 @@ API_KEY_ENV_VAR = "COUNTRIES_API_KEY"
 TIMEOUT = 10        # seconds
 MAX_PAGE_SIZE = 100  # free-plan ceiling for `limit`
 MAX_PAGES = 10       # safety cap so a pagination bug can never loop forever
-
 
 DEFAULT_FIELDS = [
     "names.common",
@@ -215,3 +212,27 @@ def population_density(country):
     area = country.get("area_km2") or 0
     return country.get("population", 0) / area if area else 0
 
+
+# ---------- Preparing data for the chart ----------
+
+def process_data(countries, top_n=10):
+    """
+    Clean and shape the parsed countries for charting.
+
+    Drops records with no usable population, keeps the top_n most populous,
+    and returns a list of dictionaries with just the fields the chart needs.
+    All filtering and transformation happens here, not in the plotting code.
+    """
+    valid = [
+        c for c in countries
+        if isinstance(c.get("population"), (int, float)) and c["population"] > 0
+    ]
+    ranked = top_countries(valid, "population", top_n)
+    return [
+        {
+            "name": c["name"],
+            "region": c["region"],
+            "population_millions": c["population"] / 1_000_000,
+        }
+        for c in ranked
+    ]
